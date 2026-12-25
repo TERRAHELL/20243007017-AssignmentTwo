@@ -1,6 +1,7 @@
 
 package com.example.whackamole;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Toast;
@@ -36,14 +37,15 @@ public class MainActivity extends AppCompatActivity {
                 });
     }
 
-    // Called when the Play Game button is clicked.
+    // Open the game screen.
     public void onClickPlay(View view) {
-        Toast.makeText(this,
-                "Play Game clicked",
-                Toast.LENGTH_SHORT).show();
+        Intent intent = new Intent(
+                MainActivity.this, GameActivity.class);
+
+        startActivity(intent);
     }
 
-    // Called when the Leaderboard button is clicked.
+    // Leaderboard functionality will be added later.
     public void onClickLeaderboard(View view) {
         Toast.makeText(this,
                 "Leaderboard clicked",
