@@ -4,6 +4,7 @@ import android.content.Context;
 import android.os.CountDownTimer;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -11,7 +12,7 @@ import java.util.ArrayList;
 import java.util.Random;
 
 /**
- * Controls the game timer, mole movement and scoring.
+ * Controls game timing, mole movement and scoring.
  */
 public class GameLogic {
 
@@ -20,10 +21,15 @@ public class GameLogic {
 
     private int currentScore;
     private int timeRemaining;
+
     private int currentMoleIndex = -1;
+    private int lastMoleIndex = -1;
+
+    private long gameDeadline;
 
     private final Handler moleHandler;
     private Runnable moleRunnable;
+
     private CountDownTimer gameTimer;
 
     private final Random random;
@@ -38,7 +44,6 @@ public class GameLogic {
 
     private OnGameFinishedListener gameFinishedListener;
 
-    // Notify GameActivity when the countdown finishes.
     public interface OnGameFinishedListener {
         void onGameFinished(int finalScore);
     }
@@ -54,9 +59,10 @@ public class GameLogic {
 
         moleHandler = new Handler(Looper.getMainLooper());
         random = new Random();
+
         moles = new ArrayList<>();
 
-        // Create a Mole object for each ImageView.
+        // Initialise all nine mole objects.
         for (int i = 0; i < moleViews.size(); i++) {
 
             Mole mole = new Mole(i, moleViews.get(i));
@@ -83,6 +89,8 @@ public class GameLogic {
         timeRemaining = (int) (GAME_DURATION / 1000);
 
         currentMoleIndex = -1;
+        lastMoleIndex = -1;
+
         isGameRunning = true;
 
         updateScoreText();
@@ -92,7 +100,7 @@ public class GameLogic {
         startMoleLoop();
     }
 
-    // Run a 30-second countdown.
+    // Start the 30-second countdown.
     public void startTimer() {
 
         if (!isGameRunning) {
@@ -102,6 +110,9 @@ public class GameLogic {
         if (gameTimer != null) {
             gameTimer.cancel();
         }
+
+        gameDeadline = SystemClock.elapsedRealtime()
+                + GAME_DURATION;
 
         gameTimer = new CountDownTimer(
                 GAME_DURATION, 1000L) {
@@ -118,32 +129,14 @@ public class GameLogic {
             @Override
             public void onFinish() {
 
-                if (!isGameRunning) {
-                    return;
-                }
-
-                timeRemaining = 0;
-                updateTimerText();
-
-                isGameRunning = false;
-
-                stopMoleLoop();
-
-                gameTimer = null;
-
-                // Send the final score back to GameActivity.
-                if (gameFinishedListener != null) {
-                    gameFinishedListener.onGameFinished(
-                            currentScore);
-                }
+                finishGame();
             }
-
         };
 
         gameTimer.start();
     }
 
-    // Display a random mole every second.
+    // Display one random mole every second.
     private void startMoleLoop() {
 
         moleRunnable = new Runnable() {
@@ -155,9 +148,16 @@ public class GameLogic {
                     return;
                 }
 
+                if (SystemClock.elapsedRealtime()
+                        >= gameDeadline) {
+
+                    finishGame();
+                    return;
+                }
+
                 hideMole();
 
-                int nextIndex = random.nextInt(moles.size());
+                int nextIndex = chooseNextMoleIndex();
 
                 showMole(nextIndex);
 
@@ -169,18 +169,41 @@ public class GameLogic {
         moleHandler.post(moleRunnable);
     }
 
-    // Stop scheduled mole updates.
+    // Prevent consecutive moles from appearing in the same hole.
+    private int chooseNextMoleIndex() {
+
+        int nextIndex;
+
+        if (lastMoleIndex == -1 || moles.size() == 1) {
+
+            nextIndex = random.nextInt(moles.size());
+
+        } else {
+
+            nextIndex = random.nextInt(moles.size() - 1);
+
+            if (nextIndex >= lastMoleIndex) {
+                nextIndex++;
+            }
+        }
+
+        lastMoleIndex = nextIndex;
+
+        return nextIndex;
+    }
+
     private void stopMoleLoop() {
 
         if (moleRunnable != null) {
+
             moleHandler.removeCallbacks(moleRunnable);
+
             moleRunnable = null;
         }
 
         hideMole();
     }
 
-    // Display the mole at the selected position.
     private void showMole(int index) {
 
         currentMoleIndex = index;
@@ -188,7 +211,6 @@ public class GameLogic {
         moles.get(index).setVisible(true);
     }
 
-    // Hide the currently active mole.
     private void hideMole() {
 
         if (currentMoleIndex >= 0
@@ -200,18 +222,28 @@ public class GameLogic {
         currentMoleIndex = -1;
     }
 
-    // Only a visible mole can increase the score.
+    // Validate a mole hit before increasing the score.
     private void onMoleClicked(Mole mole) {
 
-        if (isGameRunning
-                && mole.isVisible()
+        if (!isGameRunning) {
+            return;
+        }
+
+        // Prevent scoring after the deadline.
+        if (SystemClock.elapsedRealtime() >= gameDeadline) {
+
+            finishGame();
+            return;
+        }
+
+        if (mole.isVisible()
                 && mole.getIndex() == currentMoleIndex) {
 
             currentScore++;
 
             updateScoreText();
 
-            // Prevent repeated scoring from the same mole.
+            // Prevent scoring twice from the same mole.
             hideMole();
         }
     }
@@ -230,7 +262,26 @@ public class GameLogic {
                         R.string.timer_format, timeRemaining));
     }
 
-    // Stop all game tasks when the activity is closed.
+    // Finish the game exactly once.
+    private void finishGame() {
+
+        if (!isGameRunning) {
+            return;
+        }
+
+        timeRemaining = 0;
+
+        updateTimerText();
+
+        stopGame();
+
+        if (gameFinishedListener != null) {
+
+            gameFinishedListener.onGameFinished(currentScore);
+        }
+    }
+
+    // Cancel all scheduled tasks without submitting a score.
     public void stopGame() {
 
         isGameRunning = false;
@@ -238,12 +289,15 @@ public class GameLogic {
         stopMoleLoop();
 
         if (gameTimer != null) {
+
             gameTimer.cancel();
+
             gameTimer = null;
         }
     }
 
     public boolean isGameRunning() {
+
         return isGameRunning;
     }
 }
