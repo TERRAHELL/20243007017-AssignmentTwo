@@ -6,4 +6,11 @@
     <string name="timer_initial">Time: 30</string>
     <string name="score_initial">Score: 0</string>
     <string name="mole_hole">Mole hole</string>
+
+    <string name="timer_format">Time: %1$d</string>
+    <string name="score_format">Score: %1$d</string>
+    <string name="mole_visible">Visible mole</string>
+    <string name="game_over">Game Over</string>
+    <string name="final_score_message">Your final score is %1$d.</string>
+    <string name="return_to_menu">Return to Menu</string>
 </resources>
