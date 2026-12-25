@@ -1,10 +1,8 @@
-
 package com.example.whackamole;
 
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
-import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -39,16 +37,19 @@ public class MainActivity extends AppCompatActivity {
 
     // Open the game screen.
     public void onClickPlay(View view) {
+
         Intent intent = new Intent(
                 MainActivity.this, GameActivity.class);
 
         startActivity(intent);
     }
 
-    // Leaderboard functionality will be added later.
+    // Open the leaderboard screen.
     public void onClickLeaderboard(View view) {
-        Toast.makeText(this,
-                "Leaderboard clicked",
-                Toast.LENGTH_SHORT).show();
+
+        Intent intent = new Intent(
+                MainActivity.this, LeaderboardActivity.class);
+
+        startActivity(intent);
     }
 }

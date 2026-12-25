@@ -1,5 +1,7 @@
+
 package com.example.whackamole;
 
+import android.content.Intent;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.view.View;
@@ -9,14 +11,11 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
-
-import java.util.ArrayList;
 
 public class PlayerActivity extends AppCompatActivity {
 
@@ -71,24 +70,9 @@ public class PlayerActivity extends AppCompatActivity {
         leaderboardInstance.initialize(this);
 
         findViewById(R.id.player_root).requestFocus();
-
-        // Prevent duplicate submissions after recreation.
-        if (savedInstanceState != null) {
-
-            scoreSubmitted = savedInstanceState.getBoolean(
-                    "score_submitted", false);
-
-            if (scoreSubmitted) {
-
-                findViewById(R.id.btn_submit)
-                        .setEnabled(false);
-
-                showLeaderboardPreview();
-            }
-        }
     }
 
-    // Validate and submit the player information.
+    // Validate and submit player information.
     public void onclickSubmit(View view) {
 
         if (scoreSubmitted) {
@@ -118,28 +102,34 @@ public class PlayerActivity extends AppCompatActivity {
             return;
         }
 
-        // Convert the resource ID to a Drawable.
         Drawable playerAvatar = ContextCompat.getDrawable(
                 getApplicationContext(), avatarResource);
 
-        // Create a Player object.
+        // Create a new Player object.
         Player newPlayer = new Player(
                 playerName,
                 playerAvatar,
                 finalScore,
                 avatarResource);
 
-        // Add the player to the shared leaderboard.
+        // Update and save the leaderboard.
         leaderboardInstance.updateLeaderboard(newPlayer);
 
         scoreSubmitted = true;
-
         view.setEnabled(false);
 
-        // Temporary leaderboard preview.
-        showLeaderboardPreview();
+        // Open the leaderboard screen.
+        Intent intent = new Intent(
+                PlayerActivity.this,
+                LeaderboardActivity.class);
+
+        startActivity(intent);
+
+        // Prevent returning to the submitted player screen.
+        finish();
     }
 
+    // Map the selected colour to its drawable resource.
     private int getSelectedAvatarResource() {
 
         int selectedId = rg_avatar.getCheckedRadioButtonId();
@@ -164,49 +154,5 @@ public class PlayerActivity extends AppCompatActivity {
         }
 
         return 0;
-    }
-
-    // Temporary dialog for testing leaderboard data.
-    private void showLeaderboardPreview() {
-
-        ArrayList<Player> players =
-                leaderboardInstance.getLeaderboard();
-
-        StringBuilder result = new StringBuilder();
-
-        for (int i = 0; i < players.size(); i++) {
-
-            Player player = players.get(i);
-
-            result.append(i + 1)
-                    .append(". ")
-                    .append(getString(
-                            R.string.leaderboard_entry,
-                            player.getPlayerName(),
-                            player.getPlayerScore()))
-                    .append("\n");
-        }
-
-        String message = players.isEmpty()
-                ? getString(R.string.leaderboard_empty)
-                : result.toString();
-
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.leaderboard)
-                .setMessage(message)
-                .setCancelable(false)
-                .setPositiveButton(
-                        R.string.return_to_menu,
-                        (dialog, which) -> finish())
-                .show();
-    }
-
-    @Override
-    protected void onSaveInstanceState(Bundle outState) {
-
-        outState.putBoolean(
-                "score_submitted", scoreSubmitted);
-
-        super.onSaveInstanceState(outState);
     }
 }
