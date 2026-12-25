@@ -26,4 +26,6 @@
     <string name="name_required">Please enter your name</string>
     <string name="avatar_required">Please select an avatar colour</string>
     <string name="player_details_verified">Player details verified</string>
+    <string name="leaderboard_entry">%1$s: %2$d</string>
+    <string name="leaderboard_empty">No scores yet</string>
 </resources>

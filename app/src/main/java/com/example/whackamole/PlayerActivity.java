@@ -1,5 +1,6 @@
 package com.example.whackamole;
 
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.EditText;
@@ -8,10 +9,14 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+
+import java.util.ArrayList;
 
 public class PlayerActivity extends AppCompatActivity {
 
@@ -22,6 +27,10 @@ public class PlayerActivity extends AppCompatActivity {
     private RadioGroup rg_avatar;
 
     private int finalScore;
+
+    private Leaderboard leaderboardInstance;
+
+    private boolean scoreSubmitted;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -45,54 +54,92 @@ public class PlayerActivity extends AppCompatActivity {
                     return insets;
                 });
 
-        // Initialise player information views.
         tv_playerscore = findViewById(R.id.tv_playerscore);
         et_playername = findViewById(R.id.et_playername);
         rg_avatar = findViewById(R.id.rg_avatar);
 
-        // Receive the final score from GameActivity.
+        // Receive the final score.
         finalScore = getIntent().getIntExtra(
                 EXTRA_FINAL_SCORE, 0);
 
         tv_playerscore.setText(
                 getString(R.string.score_format, finalScore));
 
-        // Prevent the keyboard from opening automatically.
+        // Obtain the shared leaderboard instance.
+        leaderboardInstance = Leaderboard.getInstance();
+
+        leaderboardInstance.initialize(this);
+
         findViewById(R.id.player_root).requestFocus();
+
+        // Prevent duplicate submissions after recreation.
+        if (savedInstanceState != null) {
+
+            scoreSubmitted = savedInstanceState.getBoolean(
+                    "score_submitted", false);
+
+            if (scoreSubmitted) {
+
+                findViewById(R.id.btn_submit)
+                        .setEnabled(false);
+
+                showLeaderboardPreview();
+            }
+        }
     }
 
-    // Called when the Submit button is clicked.
+    // Validate and submit the player information.
     public void onclickSubmit(View view) {
+
+        if (scoreSubmitted) {
+            return;
+        }
 
         String playerName = et_playername.getText()
                 .toString().trim();
 
-        // Validate the player name.
         if (playerName.isEmpty()) {
+
             et_playername.setError(
                     getString(R.string.name_required));
+
             return;
         }
 
         int avatarResource = getSelectedAvatarResource();
 
-        // Validate the avatar selection.
         if (avatarResource == 0) {
+
             Toast.makeText(
                     this,
                     R.string.avatar_required,
                     Toast.LENGTH_SHORT).show();
+
             return;
         }
 
-        // Leaderboard integration will be added later.
-        Toast.makeText(
-                this,
-                R.string.player_details_verified,
-                Toast.LENGTH_SHORT).show();
+        // Convert the resource ID to a Drawable.
+        Drawable playerAvatar = ContextCompat.getDrawable(
+                getApplicationContext(), avatarResource);
+
+        // Create a Player object.
+        Player newPlayer = new Player(
+                playerName,
+                playerAvatar,
+                finalScore,
+                avatarResource);
+
+        // Add the player to the shared leaderboard.
+        leaderboardInstance.updateLeaderboard(newPlayer);
+
+        scoreSubmitted = true;
+
+        view.setEnabled(false);
+
+        // Temporary leaderboard preview.
+        showLeaderboardPreview();
     }
 
-    // Convert the selected radio button to an avatar image.
     private int getSelectedAvatarResource() {
 
         int selectedId = rg_avatar.getCheckedRadioButtonId();
@@ -117,5 +164,49 @@ public class PlayerActivity extends AppCompatActivity {
         }
 
         return 0;
+    }
+
+    // Temporary dialog for testing leaderboard data.
+    private void showLeaderboardPreview() {
+
+        ArrayList<Player> players =
+                leaderboardInstance.getLeaderboard();
+
+        StringBuilder result = new StringBuilder();
+
+        for (int i = 0; i < players.size(); i++) {
+
+            Player player = players.get(i);
+
+            result.append(i + 1)
+                    .append(". ")
+                    .append(getString(
+                            R.string.leaderboard_entry,
+                            player.getPlayerName(),
+                            player.getPlayerScore()))
+                    .append("\n");
+        }
+
+        String message = players.isEmpty()
+                ? getString(R.string.leaderboard_empty)
+                : result.toString();
+
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.leaderboard)
+                .setMessage(message)
+                .setCancelable(false)
+                .setPositiveButton(
+                        R.string.return_to_menu,
+                        (dialog, which) -> finish())
+                .show();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+
+        outState.putBoolean(
+                "score_submitted", scoreSubmitted);
+
+        super.onSaveInstanceState(outState);
     }
 }
