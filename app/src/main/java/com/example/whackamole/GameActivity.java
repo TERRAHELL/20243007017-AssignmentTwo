@@ -1,11 +1,11 @@
 package com.example.whackamole;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.activity.EdgeToEdge;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -39,7 +39,6 @@ public class GameActivity extends AppCompatActivity {
                     return insets;
                 });
 
-        // Get the timer and score TextViews.
         TextView timerText = findViewById(
                 R.id.tv_timer_text);
 
@@ -61,30 +60,29 @@ public class GameActivity extends AppCompatActivity {
         moleViews.add(findViewById(R.id.iv_without_mole_08));
         moleViews.add(findViewById(R.id.iv_without_mole_09));
 
-        // Create the game controller.
+        // Initialise the game controller.
         gameLogic = new GameLogic(
                 this, moleViews, scoreText, timerText);
 
         gameLogic.setOnGameFinishedListener(
-                this::showGameOverDialog);
+                this::openPlayerActivity);
 
-        // Start the game automatically.
         gameLogic.startGame();
     }
 
-    // Temporary result dialog for gameplay testing.
-    private void showGameOverDialog(int finalScore) {
+    // Open the player screen and pass the final score.
+    private void openPlayerActivity(int finalScore) {
 
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.game_over)
-                .setMessage(getString(
-                        R.string.final_score_message,
-                        finalScore))
-                .setCancelable(false)
-                .setPositiveButton(
-                        R.string.return_to_menu,
-                        (dialog, which) -> finish())
-                .show();
+        Intent intent = new Intent(
+                GameActivity.this, PlayerActivity.class);
+
+        intent.putExtra(
+                PlayerActivity.EXTRA_FINAL_SCORE, finalScore);
+
+        startActivity(intent);
+
+        // Remove the completed game from the back stack.
+        finish();
     }
 
     @Override
